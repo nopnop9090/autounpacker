@@ -93,6 +93,20 @@ export function downloadText(filename: string, text: string): void {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+/** Spracheinstellung aus app-settings.json (`auto` oder Code); im Browser `null`. */
+export async function uiLanguageGet(): Promise<string | null> {
+  if (!isTauri()) return null;
+  return invoke<string>("ui_language_get");
+}
+
+/**
+ * Spracheinstellung speichern und der Rust-Seite die Texte für Tray,
+ * Windows-Toasts und Update-Meldungen geben (Schlüssel `native.*`).
+ */
+export async function uiLanguageSet(preference: string, language: string, texts: Record<string, string>): Promise<void> {
+  if (isTauri()) await invoke("ui_language_set", { preference, language, texts });
+}
+
 // ---------------------------------------------------------------------------
 // Updates (nur Desktop-App; Logik in updates.ts, Ausführung in updates.rs)
 

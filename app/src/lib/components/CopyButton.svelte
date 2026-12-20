@@ -3,7 +3,8 @@
   import { copyText } from "../platform";
   import { t } from "../i18n";
 
-  let { text, label = t("common.copy") }: { text: string; label?: string } = $props();
+  let { text, label: labelProp }: { text: string; label?: string } = $props();
+  const label = $derived(labelProp ?? t("common.copy"));
   let done = $state(false);
 
   async function copy() {

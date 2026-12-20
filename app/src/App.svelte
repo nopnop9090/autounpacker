@@ -18,6 +18,7 @@
   import type { Connection } from "./lib/api/client";
   import { browserNotify, isTauri } from "./lib/platform";
   import { t } from "./lib/i18n";
+  import { notificationText } from "./lib/notify";
   import type { MessageKey } from "./lib/i18n";
 
   let resolved = $state<ResolvedConnection | null>(null);
@@ -36,8 +37,9 @@
   onMount(() => {
     const off = live.onNotification((n) => {
       const kind = n.level === "error" ? "error" : n.level === "warning" ? "warning" : n.level === "success" ? "success" : "info";
-      toasts.push(kind, n.title, n.body);
-      browserNotify(n.title, n.body);
+      const { title, body } = notificationText(n);
+      toasts.push(kind, title, body);
+      browserNotify(title, body);
     });
     void resolveConnection().then((r) => {
       resolved = r;

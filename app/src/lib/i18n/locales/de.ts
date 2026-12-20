@@ -1,8 +1,20 @@
-// Deutsche UI-Texte. Alle sichtbaren Texte stehen hier, damit eine weitere
-// Sprache (en.ts mit denselben Schlüsseln) leicht ergänzt werden kann.
-// Platzhalter: `{name}`.
+// Deutsche UI-Texte – die Referenzsprache: Ihre Schlüssel bestimmen
+// `MessageKey`, alle anderen Sprachen müssen genau dieselben Schlüssel haben.
+// Platzhalter: `{name}`; Mehrzahl: `{n|Einzahl|Mehrzahl}` (Formen in der
+// Reihenfolge von `meta.plurals`). Schlüssel `native.*` nutzt auch die
+// Rust-Seite der App (Tray, Windows-Toasts): dort nur `{name}`, keine Mehrzahl.
+// Anleitung für neue Sprachen: docs/translations.md
 
-export const de = {
+import type { LocaleMeta } from "../types";
+
+export const meta: LocaleMeta = {
+  code: "de",
+  name: "Deutsch",
+  locale: "de-DE",
+  plurals: ["one", "other"],
+};
+
+export const messages = {
   // App / Navigation
   "app.name": "autounpacker",
   "nav.overview": "Übersicht",
@@ -62,6 +74,11 @@ export const de = {
   "common.unlimited": "unbegrenzt",
   "common.infinite": "unendlich",
   "common.never": "nie",
+  "time.justNow": "gerade eben",
+  "time.minutesAgo": "vor {n} min",
+  "time.hoursAgo": "vor {n} h",
+  "time.yesterday": "gestern",
+  "time.daysAgo": "vor {n} {n|Tag|Tagen}",
   "common.unsaved": "Ungespeicherte Änderungen",
   "common.saved": "Gespeichert",
   "common.error": "Fehler",
@@ -508,6 +525,9 @@ export const de = {
   "set.app.theme.system": "Wie System",
   "set.app.theme.light": "Hell",
   "set.app.theme.dark": "Dunkel",
+  "set.app.language": "Sprache",
+  "set.app.language.auto": "Automatisch ({lang})",
+  "set.app.languageTip": "Automatisch: Systemsprache, falls übersetzt, sonst Englisch.",
   "set.app.connection": "Verbindung",
   "set.app.dataDir": "Datenordner",
   "set.app.configPath": "Konfiguration",
@@ -691,6 +711,43 @@ export const de = {
   "tip.queue": "Reihenfolge, in der wartende Archive gestartet werden.",
   "tip.rateLimit": "Begrenzt die Schreibgeschwindigkeit beim Entpacken.",
   "tip.forceExtract": "Entpackt trotz fehlender Volumes, was vorhanden ist.",
-} as const;
 
-export type MessageKey = keyof typeof de;
+  // Desktop-App, Rust-Seite (Tray, Windows-Toasts, Update-Meldungen).
+  // Nur `{name}`-Platzhalter, keine Mehrzahlformen.
+  "native.tray.connecting": "Verbinde …",
+  "native.tray.open": "Fenster öffnen",
+  "native.tray.pauseAll": "Alles pausieren",
+  "native.tray.resumeAll": "Alles fortsetzen",
+  "native.tray.quit": "Beenden",
+  "native.tray.offline": "Keine Verbindung: {error}",
+  "native.tray.unreachable": "Dienst nicht erreichbar",
+  "native.tray.closed": "Verbindung geschlossen",
+  "native.tray.paused": "pausiert",
+  "native.tray.running": "{n} aktiv",
+  "native.tray.waiting": "{n} wartend",
+  "native.tray.problems": "{n} mit Problemen",
+  "native.trayHint.title": "autounpacker läuft weiter",
+  "native.trayHint.body": "Das Fenster wurde in den Infobereich minimiert. Beenden über das Tray-Menü.",
+  "native.notify.done.title": "Entpackt",
+  "native.notify.done.body": "{name} → {target}",
+  "native.notify.failed.title": "Fehlgeschlagen",
+  "native.notify.failed.body": "{name}: {reason}",
+  "native.notify.password_unknown.title": "Passwort unbekannt",
+  "native.notify.password_unknown.body": "{name}",
+  "native.notify.no_space.title": "Speicher voll",
+  "native.notify.no_space.body": "{name}: zu wenig Speicherplatz ({needed} benötigt, {free} frei), neuer Versuch später",
+  "native.notify.confirmation_needed.title": "Entscheidung nötig",
+  "native.notify.confirmation_needed.body": "{name}: {question}",
+  "native.notify.repaired.title": "Repariert",
+  "native.notify.repaired.body": "{name}: {message}",
+  "native.update.available.title": "autounpacker {version} ist verfügbar",
+  "native.update.available.body": "Aktualisieren unter Einstellungen → Updates.",
+  "native.update.busy": "Es läuft bereits eine Aktualisierung.",
+  "native.update.noPending": "Kein Update gefunden – bitte zuerst nach Updates suchen.",
+  "native.update.notConfigured": "Updates sind in dieser Version nicht eingerichtet.",
+  "native.update.alreadyInstalled": "Version {version} ist bereits installiert.",
+  "native.update.notInRelease": "Das Release enthält nicht Version {version} für diese Plattform.",
+  "native.update.releaseUnavailable": "Release nicht abrufbar: {error}",
+  "native.update.downloadFailed": "Download fehlgeschlagen: {error}",
+  "native.update.installFailed": "Installation fehlgeschlagen: {error}",
+} as const;

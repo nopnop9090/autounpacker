@@ -14,7 +14,8 @@
   import Icon from "./Icon.svelte";
   import { t } from "../i18n";
 
-  let { items, label = t("common.more") }: { items: (MenuItem | "sep")[]; label?: string } = $props();
+  let { items, label: labelProp }: { items: (MenuItem | "sep")[]; label?: string } = $props();
+  const label = $derived(labelProp ?? t("common.more"));
   let open = $state(false);
   let root: HTMLDivElement | undefined = $state();
 

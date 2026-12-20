@@ -8,11 +8,13 @@
   import { toasts } from "../../lib/stores/toasts.svelte";
   import { autostartGet, autostartSet, isTauri, quitApp, requestBrowserNotifications } from "../../lib/platform";
   import type { ResolvedConnection } from "../../lib/api/connection";
-  import { t, type MessageKey } from "../../lib/i18n";
+  import { languages, resolveLanguage, systemLanguages, LOCALES, t, type MessageKey } from "../../lib/i18n";
 
   let { info }: { info: ResolvedConnection | null } = $props();
   let autostart = $state<boolean | null>(null);
   const THEMES: Theme[] = ["system", "light", "dark"];
+  const LANGS = languages();
+  const autoName = LOCALES[resolveLanguage("auto", systemLanguages())]?.meta.name ?? "";
 
   $effect(() => {
     void autostartGet()
@@ -47,6 +49,16 @@
           <Icon name={th === "dark" ? "moon" : th === "light" ? "sun" : "settings"} size={14} />
           {t(`set.app.theme.${th}` as MessageKey)}
         </button>
+      {/each}
+    </div>
+  </Field>
+  <Field label={t("set.app.language")} tip={t("set.app.languageTip")}>
+    <div class="seg" role="group">
+      <button aria-pressed={prefs.language === "auto"} onclick={() => prefs.setLanguage("auto")}>
+        {t("set.app.language.auto", { lang: autoName })}
+      </button>
+      {#each LANGS as l (l.code)}
+        <button aria-pressed={prefs.language === l.code} lang={l.code} onclick={() => prefs.setLanguage(l.code)}>{l.name}</button>
       {/each}
     </div>
   </Field>

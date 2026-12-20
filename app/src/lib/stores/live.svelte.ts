@@ -7,6 +7,7 @@ import type {
   EngineSnapshot,
   LogLevel,
   LogScope,
+  NotificationKind,
   SetSnapshot,
   WsMessage,
   CommandReply,
@@ -26,10 +27,11 @@ export interface LogEntry {
 }
 
 export interface NotificationEvent {
-  kind: string;
+  kind: NotificationKind;
   level: string;
   title: string;
   body: string;
+  params?: Record<string, string>;
 }
 
 const MAX_LOGS = 5000;

@@ -1,6 +1,7 @@
 // Aufbereitung der Statistik-Zeitreihe: Lücken mit Nullen füllen, Beschriftung.
 
 import type { StatsBucket, StatsPoint, StatsTotals } from "$api";
+import { currentLocale } from "./i18n";
 
 export const BUCKET_MS: Record<StatsBucket, number> = { hour: 3_600_000, day: 86_400_000 };
 
@@ -43,6 +44,6 @@ export function fillSeries(
 
 export function bucketLabel(ms: number, bucket: StatsBucket): string {
   const d = new Date(ms);
-  if (bucket === "hour") return d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-  return d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" });
+  if (bucket === "hour") return d.toLocaleTimeString(currentLocale(), { hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleDateString(currentLocale(), { day: "2-digit", month: "2-digit" });
 }

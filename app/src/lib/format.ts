@@ -1,11 +1,13 @@
 // Menschenfreundliche Formatierung und Eingabe-Parser (Größen, Raten, Zeiten).
 // Größen sind 1024-basiert, angezeigt wie im Windows-Explorer (KB, MB, GB).
+// Zahlen, Datum und Uhrzeit folgen der Locale der gewählten Sprache.
+
+import { currentLocale, t } from "./i18n";
 
 const UNITS = ["B", "KB", "MB", "GB", "TB", "PB"] as const;
-const LOCALE = "de-DE";
 
 function num(n: number, digits: number): string {
-  return n.toLocaleString(LOCALE, { maximumFractionDigits: digits, minimumFractionDigits: 0 });
+  return n.toLocaleString(currentLocale(), { maximumFractionDigits: digits, minimumFractionDigits: 0 });
 }
 
 /** `1536` → `"1,5 KB"`. `null`/`undefined` → `"–"`. */
@@ -55,8 +57,8 @@ export function parseBytes(input: string): number | null | undefined {
 }
 
 /** Bytes/s → `"10 MB/s"`; `null`/0 → `unlimited`-Text. */
-export function formatRate(bps: number | null | undefined, unlimited = "unbegrenzt"): string {
-  if (bps === null || bps === undefined || bps <= 0) return unlimited;
+export function formatRate(bps: number | null | undefined, unlimited?: string): string {
+  if (bps === null || bps === undefined || bps <= 0) return unlimited ?? t("common.unlimited");
   return `${formatBytes(bps)}/s`;
 }
 
@@ -101,7 +103,7 @@ export function formatSeconds(secs: number | null | undefined): string {
 
 export function formatDateTime(ms: number | null | undefined): string {
   if (!ms) return "–";
-  return new Date(ms).toLocaleString(LOCALE, {
+  return new Date(ms).toLocaleString(currentLocale(), {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -111,19 +113,19 @@ export function formatDateTime(ms: number | null | undefined): string {
 }
 
 export function formatTime(ms: number): string {
-  return new Date(ms).toLocaleTimeString(LOCALE, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return new Date(ms).toLocaleTimeString(currentLocale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
-/** „vor 5 min“, „gerade eben“, „vor 3 Tagen“. */
+/** „vor 5 min“, „gerade eben“, „vor 3 Tagen“ (in der gewählten Sprache). */
 export function formatRelative(ms: number | null | undefined, now = Date.now()): string {
-  if (!ms) return "nie";
+  if (!ms) return t("common.never");
   const diff = Math.round((now - ms) / 1000);
   if (diff < 0) return formatDateTime(ms);
-  if (diff < 45) return "gerade eben";
-  if (diff < 3600) return `vor ${Math.max(1, Math.round(diff / 60))} min`;
-  if (diff < 86400) return `vor ${Math.round(diff / 3600)} h`;
+  if (diff < 45) return t("time.justNow");
+  if (diff < 3600) return t("time.minutesAgo", { n: Math.max(1, Math.round(diff / 60)) });
+  if (diff < 86400) return t("time.hoursAgo", { n: Math.round(diff / 3600) });
   const days = Math.round(diff / 86400);
-  if (days < 30) return days === 1 ? "gestern" : `vor ${days} Tagen`;
+  if (days < 30) return days === 1 ? t("time.yesterday") : t("time.daysAgo", { n: days });
   return formatDateTime(ms);
 }
 
@@ -134,7 +136,7 @@ export function formatPercent(v: number | null | undefined, digits = 1): string 
 
 export function formatCount(n: number | null | undefined): string {
   if (n === null || n === undefined) return "–";
-  return n.toLocaleString(LOCALE);
+  return n.toLocaleString(currentLocale());
 }
 
 /** Kurzform eines Hashes für Tabellen. */
