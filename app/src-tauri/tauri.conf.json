@@ -48,7 +48,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "REPLACE_WITH_PUBLIC_KEY",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEMxNzQyNDFFNDkwNkY1RkQKUldUOTlRWkpIaVIwd1htaVRUek4wbUx2U2dxNHpudklwTlNYbmg0RndCZEVydUdCczB2c25uay8K",
       "endpoints": ["https://github.com/nopnop9090/autounpacker/releases/latest/download/latest.json"],
       "windows": { "installMode": "passive" }
     }
