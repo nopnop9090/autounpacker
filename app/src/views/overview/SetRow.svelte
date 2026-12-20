@@ -57,7 +57,7 @@
   const remaining = $derived(job ? eta(job.bytes_done, total, rate) : null);
   const volTotal = $derived(set.volumes_present.length + set.volumes_missing.length);
   const queued = $derived(queueIndex >= 0);
-  const detail = $derived(stateDetail(set.state));
+  const detail = $derived(stateDetail(set.state, set));
   const m = $derived(set.metadata);
   const rarExe = $derived(live.snapshot?.rar_exe ?? null);
   const rb = $derived(repairBadge(set));
@@ -161,7 +161,7 @@
     </div>
   </div>
   <div class="cell state" role="gridcell">
-    <StateBadge state={set.state} paused={set.paused} />
+    <StateBadge state={set.state} paused={set.paused} {set} />
   </div>
   <div class="cell progress" role="gridcell">
     {#if job}

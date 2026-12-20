@@ -194,7 +194,7 @@
 <Modal bind:open={addOpen} title={t("set.addInput")} width={640} onclose={() => nav.arg === "new" && nav.go("settings", null)}>
   <form class="col" onsubmit={(e) => { e.preventDefault(); void addInput(); }}>
     <label for="add-path">{t("set.i.path")}</label>
-    <PathInput id="add-path" bind:value={addPath} placeholder="D:\Downloads  ·  \\nas\downloads\test1 hier" />
+    <PathInput id="add-path" bind:value={addPath} placeholder={t("ph.inputPath")} />
     <div class="muted small">{t("set.i.pathHint")}</div>
   </form>
   {#snippet footer()}

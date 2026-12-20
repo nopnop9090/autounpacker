@@ -31,14 +31,37 @@ export function stateTone(s: VolumeSetState): Tone {
   }
 }
 
-/** Zusatztext (Grund, fehlende Volumes, Rückfrage). */
-export function stateDetail(s: VolumeSetState): string | null {
+/** Rückfrage zur Reparatur (PAR2/.rev/Recovery-Record) statt zum Entpacken. */
+export function isRepairQuestion(set: SetSnapshot): boolean {
+  return set.nested_pending.length === 0 && set.repair?.pending === "repair";
+}
+
+/**
+ * Rückfrage in der gewählten Sprache, soweit sie sich aus dem Snapshot
+ * ergibt (innere Archive, Reparatur fehlender Volumes); sonst der Text der
+ * Engine (deutsch).
+ */
+export function questionText(set: SetSnapshot): string {
+  const r = set.repair;
+  if (set.nested_pending.length)
+    return t("ask.q.nested", { n: set.nested_pending.length, names: set.nested_pending.join(", ") });
+  if (isRepairQuestion(set) && set.volumes_missing.length && r?.blocks_needed != null && r.blocks_available != null)
+    return t("ask.q.repairMissing", {
+      missing: set.volumes_missing.join(", "),
+      needed: r.blocks_needed,
+      available: r.blocks_available,
+    });
+  return set.state.state === "awaiting_confirmation" ? set.state.question : "";
+}
+
+/** Zusatztext (Grund, fehlende Volumes, Rückfrage); mit `set` übersetzt, wo möglich. */
+export function stateDetail(s: VolumeSetState, set?: SetSnapshot): string | null {
   switch (s.state) {
     case "failed":
     case "skipped":
       return s.reason;
     case "awaiting_confirmation":
-      return s.question;
+      return set ? questionText(set) : s.question;
     case "incomplete":
       return s.missing.length ? s.missing.join(", ") : null;
     case "repairable":

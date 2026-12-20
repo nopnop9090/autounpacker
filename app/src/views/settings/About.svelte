@@ -7,11 +7,23 @@
   import { NOTICES_URL, REPO_URL } from "../../lib/project";
   import { toasts } from "../../lib/stores/toasts.svelte";
   import type { ResolvedConnection } from "../../lib/api/connection";
+  import { live } from "../../lib/stores/live.svelte";
   import { t } from "../../lib/i18n";
 
   let { info }: { info: ResolvedConnection | null } = $props();
   let noticesOpen = $state(false);
   let notices = $state<string | null>(null);
+  // Browser-Modus: keine App-Version – dann die des verbundenen Dienstes.
+  let serviceVersion = $state<string | null>(null);
+
+  $effect(() => {
+    const api = live.api;
+    if (info?.appVersion || !api) return;
+    void api
+      .version()
+      .then((v) => (serviceVersion = v.version))
+      .catch(() => (serviceVersion = null));
+  });
 
   function link(e: MouseEvent, url: string) {
     e.preventDefault();
@@ -39,7 +51,7 @@
       <span class="muted">{t("about.tagline")}</span>
     </div>
   </div>
-  <Field label={t("about.version")}><span>{info?.appVersion ?? "–"}</span></Field>
+  <Field label={t("about.version")}><span>{info?.appVersion ?? serviceVersion ?? "–"}</span></Field>
   <Field label={t("about.repo")}>
     <a href={REPO_URL} onclick={(e) => link(e, REPO_URL)}>{REPO_URL.replace("https://", "")}</a>
     <Icon name="external" size={14} />

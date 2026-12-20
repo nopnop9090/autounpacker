@@ -13,7 +13,7 @@ import {
   translate,
   type MessageKey,
 } from "./index";
-import { formatBytes, formatRelative } from "../format";
+import { formatBytes, formatPercent, formatRelative } from "../format";
 import { notificationText } from "../notify";
 
 afterEach(() => {
@@ -138,6 +138,7 @@ describe("Sprachwahl", () => {
     expect(formatBytes(1536)).toBe("1,5 KB");
     setLanguage("en", ["en-US"]);
     expect(formatBytes(1536)).toBe("1.5 KB");
+    expect(formatPercent(0.6666)).toBe("66.7%");
     const now = Date.UTC(2026, 0, 10);
     expect(formatRelative(now - 3 * 86_400_000, now)).toBe("3 days ago");
     expect(formatRelative(now - 10_000, now)).toBe("just now");

@@ -98,7 +98,7 @@
     </div>
     <div class="field">
       <label class="label" for="cl-done-age">{t("cl.done.olderThan")}</label>
-      <SizeInput id="cl-done-age" mode="seconds" bind:value={olderThan} placeholder="z. B. 7d" />
+      <SizeInput id="cl-done-age" mode="seconds" bind:value={olderThan} placeholder={t("ph.olderThan")} />
     </div>
     <div class="field">
       <label class="label" for="cl-done-act">{t("cl.done.action")}</label>
@@ -126,7 +126,7 @@
     </div>
     <div class="field">
       <label class="label" for="cl-pw-target">{t("cl.pw.target")}</label>
-      <PathInput id="cl-pw-target" bind:value={pwTarget} placeholder="D:\passwort_unbekannt" />
+      <PathInput id="cl-pw-target" bind:value={pwTarget} placeholder={t("ph.pwTarget")} />
     </div>
   </div>
 {/snippet}

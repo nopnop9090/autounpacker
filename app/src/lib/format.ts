@@ -131,7 +131,10 @@ export function formatRelative(ms: number | null | undefined, now = Date.now()):
 
 export function formatPercent(v: number | null | undefined, digits = 1): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return "–";
-  return `${num(v * 100, digits)} %`;
+  // Intl setzt Abstand und Zeichen je Sprache („12,5 %“, „12.5%“); Leerzeichen normal.
+  return v
+    .toLocaleString(currentLocale(), { style: "percent", maximumFractionDigits: digits, minimumFractionDigits: 0 })
+    .replace(/[\u00a0\u202f]/g, " ");
 }
 
 export function formatCount(n: number | null | undefined): string {

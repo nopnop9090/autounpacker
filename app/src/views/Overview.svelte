@@ -214,7 +214,7 @@
 
     <section class="sets card">
       <div class="toolbar row wrap">
-        <div class="chips row wrap" role="group" aria-label="Filter">
+        <div class="chips row wrap" role="group" aria-label={t("common.filter")}>
           {#each FILTERS as f}
             <button class="chip" aria-pressed={filter === f} onclick={() => (filter = f)}>
               {t(`ov.filter.${f}` as MessageKey)}

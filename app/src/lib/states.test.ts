@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SetSnapshot, VolumeSetState } from "$api";
-import { setCategory, sortSets, stateDetail } from "./states";
+import { questionText, setCategory, sortSets, stateDetail } from "./states";
+import { setLanguage } from "./i18n";
 
 function set(id: string, state: VolumeSetState, extra: Partial<SetSnapshot> = {}): SetSnapshot {
   return {
@@ -53,5 +54,39 @@ describe("states", () => {
       set("teil", { state: "incomplete", missing: ["x"] }),
     ];
     expect(sortSets(sets).map((s) => s.id)).toEqual(["läuft", "pw", "q2", "teil", "fertig", "kind"]);
+  });
+});
+
+describe("Rückfragen", () => {
+  const repair = {
+    par2: true,
+    par2_files: 3,
+    par2_blocks: 8,
+    par2_total_blocks: 13,
+    rev_files: 0,
+    recovery_record: null,
+    source: "par2" as const,
+    blocks_needed: 4,
+    blocks_available: 8,
+    repairable: true,
+    pending: "repair" as const,
+    last_ok: null,
+    last_message: null,
+  };
+  const ask = { state: "awaiting_confirmation" as const, question: "Engine-Text?" };
+
+  it("übersetzt innere Archive und Reparatur fehlender Volumes, sonst Engine-Text", () => {
+    setLanguage("en", []);
+    try {
+      expect(questionText(set("a", ask, { nested_pending: ["inner"] }))).toBe("1 inner archive found (inner) – extract?");
+      expect(
+        questionText(set("测试 archiv (1)", ask, { repair, volumes_missing: ["测试 archiv (1).part02.rar"] })),
+      ).toBe("测试 archiv (1).part02.rar missing – can be reconstructed from recovery data (4/8 blocks). Repair?");
+      expect(questionText(set("a", ask))).toBe("Engine-Text?");
+      expect(stateDetail(ask, set("a", ask, { nested_pending: ["x", "y"] }))).toBe("2 inner archives found (x, y) – extract?");
+      expect(stateDetail(ask)).toBe("Engine-Text?");
+    } finally {
+      setLanguage("de", []);
+    }
   });
 });

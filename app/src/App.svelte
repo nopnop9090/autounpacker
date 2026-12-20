@@ -87,7 +87,7 @@
   <Login onlogin={login} />
 {:else}
   <div class="shell">
-    <nav class="sidebar" aria-label="Hauptnavigation">
+    <nav class="sidebar" aria-label={t("common.mainNav")}>
       <div class="brand row">
         <img src="/favicon.svg" alt="" width="28" height="28" />
         <span>{t("app.name")}</span>

@@ -15,6 +15,7 @@
 <script lang="ts">
   // Schlankes SVG-Säulendiagramm (einfach oder gestapelt) mit Hover-Tooltip
   // und optionaler Tabellenansicht. Eine y-Achse, dezente Gitterlinien.
+  import { t } from "../i18n";
 
   let {
     series,
@@ -109,7 +110,7 @@
     {/if}
     <span class="spacer"></span>
     <button class="ghost sm" aria-pressed={showTable} onclick={() => (showTable = !showTable)}>
-      {showTable ? "Diagramm" : "Tabelle"}
+      {showTable ? t("chart.chart") : t("chart.table")}
     </button>
   </figcaption>
 
@@ -118,7 +119,7 @@
       <table class="table small">
         <thead>
           <tr>
-            <th>Zeitraum</th>
+            <th>{t("chart.period")}</th>
             {#each series as s}<th class="num">{s.name}</th>{/each}
           </tr>
         </thead>

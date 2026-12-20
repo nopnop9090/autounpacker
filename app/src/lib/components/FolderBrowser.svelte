@@ -87,7 +87,7 @@
         id="fs-manual"
         class="grow"
         type="text"
-        placeholder="\\\\server\\freigabe\\ordner"
+        placeholder={t("ph.unc")}
         bind:value={manual}
         onkeydown={(e) => e.key === "Enter" && manual.trim() && load(manual.trim())}
       />

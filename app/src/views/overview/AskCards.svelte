@@ -4,10 +4,9 @@
   import Icon from "../../lib/components/Icon.svelte";
   import { live } from "../../lib/stores/live.svelte";
   import { t } from "../../lib/i18n";
+  import { isRepairQuestion as isRepair, questionText } from "../../lib/states";
 
   let { sets }: { sets: SetSnapshot[] } = $props();
-  // Rückfrage zur Reparatur (PAR2/.rev/Recovery-Record) statt zum Entpacken.
-  const isRepair = (s: SetSnapshot) => s.nested_pending.length === 0 && s.repair?.pending === "repair";
 </script>
 
 {#if sets.length}
@@ -20,7 +19,7 @@
             {#if s.nested_pending.length}
               {t("ask.nested", { name: s.name })}
             {:else}
-              {t("ask.generic", { name: s.name, question: s.state.state === "awaiting_confirmation" ? s.state.question : "" })}
+              {t("ask.generic", { name: s.name, question: questionText(s) })}
             {/if}
           </div>
           {#if s.nested_pending.length}
