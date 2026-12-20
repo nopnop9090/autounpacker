@@ -1,6 +1,8 @@
 //! Tauri-Befehle für das Frontend. Alles Fachliche läuft über die HTTP-API;
 //! hier nur, was ein Browser nicht kann.
 
+use std::collections::HashMap;
+
 use tauri::{AppHandle, State};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_opener::OpenerExt;
@@ -43,6 +45,25 @@ pub fn reveal_path(app: AppHandle, path: String) -> Result<(), String> {
     app.opener()
         .reveal_item_in_dir(std::path::PathBuf::from(path))
         .map_err(|e| e.to_string())
+}
+
+/// Spracheinstellung der Oberfläche (`auto` oder Code) aus app-settings.json.
+#[tauri::command]
+pub fn ui_language_get(app: AppHandle) -> String {
+    crate::settings::language(&app)
+}
+
+/// Spracheinstellung speichern; `texts` (`native.*`) gelten sofort für Tray,
+/// Windows-Toasts und Update-Meldungen.
+#[tauri::command]
+pub fn ui_language_set(
+    app: AppHandle,
+    preference: String,
+    language: String,
+    texts: HashMap<String, String>,
+) {
+    crate::settings::set_language(&app, preference, language, texts);
+    crate::tray::retranslate(&app);
 }
 
 #[tauri::command]

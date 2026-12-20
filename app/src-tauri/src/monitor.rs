@@ -49,7 +49,7 @@ async fn run_once(app: &AppHandle, ws_url: &str) -> Result<(), String> {
     loop {
         tokio::select! {
             msg = rx.next() => {
-                let Some(msg) = msg else { return Err("Verbindung geschlossen".into()) };
+                let Some(msg) = msg else { return Err(crate::i18n::tr("native.tray.closed")) };
                 let msg = msg.map_err(|e| e.to_string())?;
                 let Message::Text(text) = msg else { continue };
                 let Ok(v) = serde_json::from_str::<Value>(text.as_str()) else { continue };
@@ -77,10 +77,31 @@ async fn run_once(app: &AppHandle, ws_url: &str) -> Result<(), String> {
 }
 
 fn notify(app: &AppHandle, ev: &Value) {
-    let title = ev["title"].as_str().unwrap_or("autounpacker");
-    let body = ev["body"].as_str().unwrap_or_default();
+    let (title, body) = notification_text(&crate::i18n::current(), ev);
     if let Err(e) = app.notification().builder().title(title).body(body).show() {
         tracing::warn!("Benachrichtigung fehlgeschlagen: {e}");
+    }
+}
+
+/// Titel und Text eines `notification`-Events in der gewählten Sprache:
+/// Vorlage `native.notify.<kind>.*` mit den Bausteinen aus `params`. Ältere
+/// Dienste ohne `params` liefern nur fertige (deutsche) Texte.
+fn notification_text(tx: &crate::i18n::Texts, ev: &Value) -> (String, String) {
+    let params = ev["params"].as_object();
+    let kind = ev["kind"].as_str().unwrap_or_default();
+    let known = !kind.is_empty() && kind.chars().all(|c| c.is_ascii_lowercase() || c == '_');
+    match params {
+        Some(p) if known && p.contains_key("name") => {
+            let title = tx.get(&format!("native.notify.{kind}.title"));
+            let body = crate::i18n::fill(&tx.get(&format!("native.notify.{kind}.body")), |k| {
+                p.get(k).and_then(Value::as_str).map(str::to_string)
+            });
+            (title, body)
+        }
+        _ => (
+            ev["title"].as_str().unwrap_or("autounpacker").to_string(),
+            ev["body"].as_str().unwrap_or_default().to_string(),
+        ),
     }
 }
 
@@ -147,5 +168,28 @@ mod tests {
         assert_eq!(st.running, 1);
         assert_eq!(st.waiting, 1);
         assert_eq!(st.problems, 2);
+    }
+
+    #[test]
+    fn benachrichtigung_uebersetzt() {
+        let tx = crate::i18n::Texts::default();
+        let ev = serde_json::json!({
+            "type": "notification", "kind": "no_space", "level": "warning",
+            "title": "Speicher voll", "body": "…",
+            "params": { "name": "测试 archiv (1)", "needed": "4.0 GiB", "free": "1.0 GiB" }
+        });
+        assert_eq!(
+            notification_text(&tx, &ev),
+            (
+                "Disk full".to_string(),
+                "测试 archiv (1): not enough disk space (4.0 GiB needed, 1.0 GiB free), retrying later"
+                    .to_string()
+            )
+        );
+        let old = serde_json::json!({ "kind": "done", "title": "Entpackt", "body": "x → y" });
+        assert_eq!(
+            notification_text(&tx, &old),
+            ("Entpackt".to_string(), "x → y".to_string())
+        );
     }
 }

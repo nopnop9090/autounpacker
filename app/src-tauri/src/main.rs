@@ -9,6 +9,7 @@
 
 mod backend;
 mod commands;
+mod i18n;
 mod monitor;
 mod settings;
 mod tray;
@@ -47,6 +48,8 @@ fn main() {
             commands::quit_app,
             commands::open_external,
             commands::third_party_notices,
+            commands::ui_language_get,
+            commands::ui_language_set,
             updates::update_status,
             updates::update_set_auto,
             updates::update_check,
@@ -58,6 +61,7 @@ fn main() {
             let info = backend.info();
             app.manage(backend);
             settings::first_run(app.handle());
+            settings::load_language(app.handle());
             tray::create(app.handle())?;
             if let (Some(url), Some(token)) = (info.url.clone(), info.token.clone()) {
                 monitor::spawn(app.handle().clone(), url, token);

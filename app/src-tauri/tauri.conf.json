@@ -36,8 +36,8 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "shortDescription": "Archive automatisch entpacken",
-    "longDescription": "Überwacht Eingangsordner und entpackt rar/7z/zip-Archive (auch mehrteilig, passwortgeschützt) mit Hash-Datenbank.",
+    "shortDescription": "Extract archives automatically",
+    "longDescription": "Watches input folders and extracts RAR/7z/ZIP archives (multi-part and password-protected too) with a hash database.",
     "category": "Utility",
     "windows": {
       "allowDowngrades": true,

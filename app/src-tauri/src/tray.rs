@@ -8,6 +8,7 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager};
 
 use crate::backend::Backend;
+use crate::i18n::{self, Texts};
 
 const TRAY_ID: &str = "main";
 const ICON_IDLE: &[u8] = include_bytes!("../icons/tray/idle.png");
@@ -23,7 +24,7 @@ pub struct TrayStatus {
     pub waiting: u32,
     /// Sets/Ordner, die Aufmerksamkeit brauchen (Fehler, Passwort unbekannt, Rückfrage).
     pub problems: u32,
-    /// Verbindung/Start fehlgeschlagen.
+    /// Verbindung/Start fehlgeschlagen (leer = „Dienst nicht erreichbar“).
     pub offline: Option<String>,
 }
 
@@ -38,7 +39,7 @@ enum Look {
 impl TrayStatus {
     pub fn error(msg: Option<String>) -> Self {
         Self {
-            offline: Some(msg.unwrap_or_else(|| "Dienst nicht erreichbar".into())),
+            offline: Some(msg.unwrap_or_default()),
             ..Default::default()
         }
     }
@@ -56,20 +57,26 @@ impl TrayStatus {
     }
 
     /// Kurzbeschreibung für Tooltip und erste Menüzeile.
-    pub fn summary(&self) -> String {
+    pub fn summary(&self, tx: &Texts) -> String {
         if let Some(e) = &self.offline {
-            return format!("Keine Verbindung: {e}");
+            let e = if e.is_empty() {
+                tx.get("native.tray.unreachable")
+            } else {
+                e.clone()
+            };
+            return tx.fmt("native.tray.offline", &[("error", &e)]);
         }
+        let count = |key: &str, n: u32| tx.fmt(key, &[("n", &n.to_string())]);
         let mut parts = Vec::new();
         if self.paused {
-            parts.push("pausiert".to_string());
+            parts.push(tx.get("native.tray.paused"));
         }
-        parts.push(format!("{} aktiv", self.running));
+        parts.push(count("native.tray.running", self.running));
         if self.waiting > 0 {
-            parts.push(format!("{} wartend", self.waiting));
+            parts.push(count("native.tray.waiting", self.waiting));
         }
         if self.problems > 0 {
-            parts.push(format!("{} mit Problemen", self.problems));
+            parts.push(count("native.tray.problems", self.problems));
         }
         parts.join(" · ")
     }
@@ -78,15 +85,31 @@ impl TrayStatus {
 /// Menüeinträge, deren Text sich ändert.
 struct TrayMenu {
     status: MenuItem<tauri::Wry>,
+    open: MenuItem<tauri::Wry>,
     pause: MenuItem<tauri::Wry>,
-    last: Mutex<TrayStatus>,
+    quit: MenuItem<tauri::Wry>,
+    /// Zuletzt angezeigter Zustand; `None` = noch keiner (Verbinde …).
+    last: Mutex<Option<TrayStatus>>,
 }
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
-    let status = MenuItem::with_id(app, "status", "Verbinde …", false, None::<&str>)?;
-    let open = MenuItem::with_id(app, "open", "Fenster öffnen", true, None::<&str>)?;
-    let pause = MenuItem::with_id(app, "pause", "Alles pausieren", true, None::<&str>)?;
-    let quit_item = MenuItem::with_id(app, "quit", "Beenden", true, None::<&str>)?;
+    let tx = i18n::current();
+    let status = MenuItem::with_id(
+        app,
+        "status",
+        tx.get("native.tray.connecting"),
+        false,
+        None::<&str>,
+    )?;
+    let open = MenuItem::with_id(app, "open", tx.get("native.tray.open"), true, None::<&str>)?;
+    let pause = MenuItem::with_id(
+        app,
+        "pause",
+        tx.get("native.tray.pauseAll"),
+        true,
+        None::<&str>,
+    )?;
+    let quit_item = MenuItem::with_id(app, "quit", tx.get("native.tray.quit"), true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
         &[
@@ -122,11 +145,10 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         .build(app)?;
     app.manage(TrayMenu {
         status,
+        open,
         pause,
-        last: Mutex::new(TrayStatus {
-            offline: Some(String::new()),
-            ..Default::default()
-        }),
+        quit: quit_item,
+        last: Mutex::new(None),
     });
     Ok(())
 }
@@ -140,18 +162,41 @@ pub fn set_status(app: &AppHandle, st: &TrayStatus) {
         let Ok(mut last) = menu.last.lock() else {
             return;
         };
-        if *last == *st {
+        if last.as_ref() == Some(st) {
             return;
         }
-        *last = st.clone();
+        *last = Some(st.clone());
     }
-    let summary = st.summary();
+    render(app, &menu, st);
+}
+
+/// Alle Menütexte neu setzen (nach einem Sprachwechsel).
+pub fn retranslate(app: &AppHandle) {
+    let Some(menu) = app.try_state::<TrayMenu>() else {
+        return;
+    };
+    let tx = i18n::current();
+    let _ = menu.open.set_text(tx.get("native.tray.open"));
+    let _ = menu.quit.set_text(tx.get("native.tray.quit"));
+    let last = menu.last.lock().ok().and_then(|l| l.clone());
+    match last {
+        Some(st) => render(app, &menu, &st),
+        None => {
+            let _ = menu.status.set_text(tx.get("native.tray.connecting"));
+            let _ = menu.pause.set_text(tx.get("native.tray.pauseAll"));
+        }
+    }
+}
+
+fn render(app: &AppHandle, menu: &TrayMenu, st: &TrayStatus) {
+    let tx = i18n::current();
+    let summary = st.summary(&tx);
     let _ = menu.status.set_text(&summary);
-    let _ = menu.pause.set_text(if st.paused {
-        "Alles fortsetzen"
+    let _ = menu.pause.set_text(tx.get(if st.paused {
+        "native.tray.resumeAll"
     } else {
-        "Alles pausieren"
-    });
+        "native.tray.pauseAll"
+    }));
     let _ = menu.pause.set_enabled(st.offline.is_none());
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
         let bytes = match st.look() {
@@ -178,7 +223,12 @@ pub fn show_main_window(app: &AppHandle) {
 fn toggle_pause(app: &AppHandle) {
     let paused = app
         .try_state::<TrayMenu>()
-        .and_then(|m| m.last.lock().ok().map(|l| l.paused))
+        .and_then(|m| {
+            m.last
+                .lock()
+                .ok()
+                .and_then(|l| l.as_ref().map(|l| l.paused))
+        })
         .unwrap_or(false);
     let cmd = if paused { "resume_all" } else { "pause_all" };
     let info = app.state::<Backend>().info();
@@ -232,8 +282,33 @@ mod tests {
             offline: None,
         };
         assert_eq!(
-            st.summary(),
+            st.summary(&Texts::default()),
+            "paused · 1 active · 3 waiting · 2 with problems"
+        );
+        let de = Texts::new(
+            [
+                ("native.tray.paused", "pausiert"),
+                ("native.tray.running", "{n} aktiv"),
+                ("native.tray.waiting", "{n} wartend"),
+                ("native.tray.problems", "{n} mit Problemen"),
+                ("native.tray.offline", "Keine Verbindung: {error}"),
+                ("native.tray.unreachable", "Dienst nicht erreichbar"),
+            ]
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect(),
+        );
+        assert_eq!(
+            st.summary(&de),
             "pausiert · 1 aktiv · 3 wartend · 2 mit Problemen"
+        );
+        assert_eq!(
+            TrayStatus::error(None).summary(&de),
+            "Keine Verbindung: Dienst nicht erreichbar"
+        );
+        assert_eq!(
+            TrayStatus::error(Some("os error 10061".into())).summary(&Texts::default()),
+            "Not connected: os error 10061"
         );
     }
 }

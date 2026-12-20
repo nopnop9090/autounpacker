@@ -22,6 +22,7 @@ use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_updater::{Error as UpdaterError, Update, UpdaterExt};
 
 use crate::backend::Backend;
+use crate::i18n;
 use crate::settings;
 
 /// GitHub-Konto bzw. -Organisation des Projekts (zentral; `tauri.conf.json`
@@ -257,7 +258,7 @@ struct BusyGuard<'a>(&'a AtomicBool);
 impl<'a> BusyGuard<'a> {
     fn acquire(flag: &'a AtomicBool) -> Result<Self, String> {
         if flag.swap(true, Ordering::SeqCst) {
-            return Err("Es läuft bereits eine Aktualisierung.".into());
+            return Err(i18n::tr("native.update.busy"));
         }
         Ok(Self(flag))
     }
@@ -295,7 +296,7 @@ async fn download_and_install(
             },
         )
         .await
-        .map_err(|e| format!("Download fehlgeschlagen: {e}"))?;
+        .map_err(|e| i18n::tr_with("native.update.downloadFailed", &[("error", &e.to_string())]))?;
 
     tracing::info!(
         "Installiere autounpacker {} (bisher {})",
@@ -318,7 +319,10 @@ async fn download_and_install(
                 // Der Dienst ist bereits beendet: neu starten statt halb laufen.
                 app.request_restart();
             }
-            Err(format!("Installation fehlgeschlagen: {e}"))
+            Err(i18n::tr_with(
+                "native.update.installFailed",
+                &[("error", &e.to_string())],
+            ))
         }
     }
 }
@@ -338,8 +342,11 @@ pub fn spawn_auto_check(app: AppHandle) {
                     let _ = app
                         .notification()
                         .builder()
-                        .title(format!("autounpacker {version} ist verfügbar"))
-                        .body("Aktualisieren unter Einstellungen → Updates.")
+                        .title(i18n::tr_with(
+                            "native.update.available.title",
+                            &[("version", &version)],
+                        ))
+                        .body(i18n::tr("native.update.available.body"))
                         .show();
                 }
             }
@@ -385,7 +392,7 @@ pub async fn update_install(app: AppHandle, on_progress: Channel<Progress>) -> R
         .lock()
         .ok()
         .and_then(|p| p.clone())
-        .ok_or_else(|| "Kein Update gefunden – bitte zuerst nach Updates suchen.".to_string())?;
+        .ok_or_else(|| i18n::tr("native.update.noPending"))?;
     download_and_install(&app, update, &on_progress).await
 }
 
@@ -399,12 +406,15 @@ pub async fn update_rollback(
     on_progress: Channel<Progress>,
 ) -> Result<(), String> {
     if !pubkey_configured(&app) {
-        return Err("Updates sind in dieser Version nicht eingerichtet.".into());
+        return Err(i18n::tr("native.update.notConfigured"));
     }
     let url = rollback_endpoint(&endpoint)?;
     let wanted = version.trim().trim_start_matches('v').to_string();
     if wanted == current_version(&app) {
-        return Err(format!("Version {wanted} ist bereits installiert."));
+        return Err(i18n::tr_with(
+            "native.update.alreadyInstalled",
+            &[("version", &wanted)],
+        ));
     }
     let want = wanted.clone();
     let updater = app
@@ -419,11 +429,17 @@ pub async fn update_rollback(
     let update = match updater.check().await {
         Ok(Some(u)) => u,
         Ok(None) => {
-            return Err(format!(
-                "Das Release enthält nicht Version {wanted} für diese Plattform."
+            return Err(i18n::tr_with(
+                "native.update.notInRelease",
+                &[("version", &wanted)],
             ));
         }
-        Err(e) => return Err(format!("Release nicht abrufbar: {e}")),
+        Err(e) => {
+            return Err(i18n::tr_with(
+                "native.update.releaseUnavailable",
+                &[("error", &e.to_string())],
+            ));
+        }
     };
     download_and_install(&app, update, &on_progress).await
 }
