@@ -1,5 +1,13 @@
 # autounpacker – Architektur
 
+> **English summary:** This document describes the internal architecture and is
+> written in German (the project's working language for developer docs). In
+> short: a platform-neutral Rust core (`au-core`, `au-formats`, `au-hashdb`,
+> `au-repair`, `au-engine`) is hosted by `au-service` (local HTTP/WebSocket API
+> with token); the Tauri 2 desktop app (`app/`, Svelte 5) embeds that service and
+> talks to it only via the API, so the same frontend also runs in a browser
+> against a remote service. UI translations: [`docs/translations.md`](docs/translations.md).
+
 Ziel: Windows-Desktop (Tray-App), aber Kern plattformneutral, damit später ein
 Linux-/Server-Betrieb (headless Dienst, Web-UI) ohne Umbau möglich ist.
 
@@ -169,7 +177,9 @@ Kleine, in sich lauffähige Commits. `cargo fmt`, `cargo clippy -D warnings` und
   `NetworkError` ⇒ automatische Neuversuche mit wachsender Wartezeit.
 - **Benachrichtigungen**: Event `notification` (done/failed/password_unknown/
   no_space/confirmation_needed/repaired) gemäß `notifications` + `notify_on` (global,
-  je Ordner); Toasts macht die App.
+  je Ordner); Toasts macht die App. Neben fertigen deutschen `title`/`body`
+  liefert das Event `params` (Archivname, Ziel, Grund …), damit Clients die
+  Texte selbst in ihrer Sprache bilden.
 - **Logging**: `ScopedLog` schreibt in Events, `tracing` und optional
   rotierende Dateien (`file_log` global, je Ordner, je Archiv). Gefundene
   Passwörter werden ohne `show_password_in_log` überall maskiert.
@@ -206,8 +216,9 @@ Kleine, in sich lauffähige Commits. `cargo fmt`, `cargo clippy -D warnings` und
 - `app/src-tauri` ist Workspace-Mitglied, damit `--workspace`-Checks sie
   mitprüfen (Linux braucht dafür webkit2gtk-Dev-Pakete). Server-Builds ohne
   GUI: `cargo build -p au-service -p au-cli`.
-- `app/e2e/`: `demo.mjs` erzeugt Testarchive und startet einen Dienst,
-  `screenshots.mjs` fotografiert die Hauptansichten per Playwright.
+- `app/e2e/`: `demo.mjs` erzeugt Testarchive (Namen je `AU_DEMO_LANG`) und
+  startet einen Dienst, `screenshots.mjs` fotografiert die Hauptansichten per
+  Playwright (`AU_LANG`); Ergebnisse für die READMEs unter `docs/screenshots/`.
 - **Updates** (`app/src-tauri/src/updates.rs`): `tauri-plugin-updater` gegen
   `latest.json` des neuesten GitHub-Releases; Owner/Repo als Konstanten
   (gespiegelt in `app/src/lib/project.ts`, Tests gleichen mit
@@ -217,6 +228,19 @@ Kleine, in sich lauffähige Commits. `cargo fmt`, `cargo clippy -D warnings` und
   diese Version zu und akzeptiert nur `latest.json` aus Releases des eigenen
   Repos. Vor dem Windows-Installer wird der eingebettete Dienst beendet;
   `RunEvent::Exit` beendet ihn auf jedem anderen Weg.
+- **Mehrsprachigkeit** (`app/src/lib/i18n/`): je Sprache eine Datei
+  `locales/<code>.ts` (per `import.meta.glob` gefunden), Deutsch ist
+  Referenz (`MessageKey`), andere Sprachen `satisfies Messages`; Tests prüfen
+  Schlüssel, Platzhalter und Mehrzahlformen (`Intl.PluralRules`). Der
+  Sprachzustand ist reaktiv (`state.svelte.ts`), `t()` liest ihn, daher wirkt
+  ein Wechsel sofort. Wahl: automatisch (erste übersetzte Systemsprache,
+  sonst Englisch) oder fest; gespeichert im localStorage und in
+  `app-settings.json`. Die Rust-Seite der App (Tray, Toasts,
+  Update-Meldungen) hat keine eigenen Übersetzungen: Das Frontend schickt ihr
+  die `native.*`-Texte (`ui_language_set`), Rust speichert sie und fällt bis
+  dahin auf eingebaute englische Texte zurück (`app/src-tauri/src/i18n.rs`,
+  Test gleicht mit `en.ts` ab). Engine-, Log- und API-Texte bleiben deutsch
+  (siehe `docs/translations.md`).
 - **Releases**: `.github/workflows/release.yml` (Tag `v*`), Updater-Artefakte
   nur dort (`tauri.release.conf.json`), Version zentral über
   `scripts/set-version.mjs`; nur die zwei neuesten Releases bleiben.

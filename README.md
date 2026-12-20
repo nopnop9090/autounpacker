@@ -1,152 +1,158 @@
 # autounpacker
 
+**English** | [Deutsch](README.de.md)
+
 [![Developed by AI, not by humans](https://notbyhumans.fyi/badges/developed-ink.svg)](https://notbyhumans.fyi)
 
-Überwacht Eingangsordner, erkennt dort abgelegte Archive (**RAR, 7z, ZIP**,
-auch mehrteilig und passwortgeschützt), wartet, bis sie vollständig und
-„stabil" sind, und entpackt sie nach `unpacked/<archivname>`. Alle Archive und
-Inhalte werden mit Hashes in einer Datenbank festgehalten, damit erneut
-auftauchende Archive und doppelte Inhalte erkannt werden. Zielsystem ist
-Windows (Tray-App mit Autostart); der Kern ist plattformneutral und läuft auch
-als headless Dienst unter Linux.
+Watches input folders, detects archives placed there (**RAR, 7z, ZIP**, also
+multi-part and password-protected), waits until they are complete and
+“stable”, and extracts them to `unpacked/<archive name>`. All archives and
+their contents are recorded with hashes in a database, so archives that show
+up again and duplicate contents are recognized. The target platform is
+Windows (tray app with autostart); the core is platform-neutral and also runs
+as a headless service on Linux. The user interface is available in English
+and German.
 
-## Funktionen
+![Overview: running job, pending decisions, incomplete and repairable archives](docs/screenshots/en/overview.png)
 
-- **Erkennung und Warten**: Ordnerüberwachung per Events, auf Netzlaufwerken
-  per Polling. Ein Archiv wird erst angefasst, wenn Größe und Änderungszeit
-  lange genug gleich bleiben (unter Windows zusätzlich: Datei exklusiv
-  öffnbar) – nie mitten im Download.
-- **Mehrteilige Archive**: `x.part01.rar…`, `x.rar/x.r00…`, `x.7z.001…`,
-  `x.zip/x.z01…`, `x.zip.001…`. Fehlende Volumes werden angezeigt; standardmäßig
-  wird unbegrenzt gewartet (Zeitlimit optional) oder auf Wunsch „Vorhandenes
-  entpacken versuchen".
-- **Reparatur**: PAR2-Dateien (`x.par2`, `x.vol00+01.par2`, auch mit anderem
-  Basisnamen) und RAR-Recovery-Volumes (`.rev`) werden erkannt. Fehlende
-  Volumes, die sich daraus rekonstruieren lassen, zeigt die Übersicht als
-  „reparierbar (x/y Blöcke)“; nach einer Wartezeit wird automatisch repariert
-  oder nachgefragt. Prüfsummenfehler beim Entpacken lösen eine Reparatur aus
-  (PAR2, `.rev`, eingebetteter RAR-Recovery-Record – Letzterer nur mit
-  installiertem WinRAR), danach wird erneut entpackt. „Prüfen“/„Reparieren“
-  auch manuell; Originale bleiben als `.bak`.
-- **Passwörter**: Hinweise im Datei-/Ordnernamen (`{pw=…}`, `[pw …]`, Muster
-  konfigurierbar), `password.txt` bzw. `<archiv>.pw`, Archivkommentar, dann die
-  Passwortliste (parallel, billige Header-Prüfung statt Probe-Entpacken).
-  Treffer rücken in der Liste nach vorne. Bereits erfolglos probierte
-  Passwörter werden je Archiv gemerkt; kommen neue hinzu, werden nur diese
-  nachprobiert.
-- **Ordnerstruktur**: Inhalt so lassen, einen einzelnen Wurzelordner im Archiv
-  auflösen oder alles flach entpacken (alle Ebenen).
-- **Hashes ohne Extra-Durchlauf**: Fingerprint je Volume (Größe + Anfang/Ende),
-  Header-Signatur aus dem Inhaltsverzeichnis und BLAKE3 je Datei, je
-  Verzeichnis und für den gesamten Inhalt – berechnet im Datenstrom beim
-  Entpacken.
-- **Verschachtelte Archive**: automatisch entpacken, ignorieren oder
-  nachfragen („weitere Archive gefunden – entpacken?") als Unterjob.
-- **Steuerung**: mehrere Eingangsordner mit eigener Warteschlange
-  (nacheinander, parallel oder „wenn System frei"), Pausen global/je
-  Ordner/Gruppe/Archiv, Prioritäten und Reihenfolge, Gruppen mit gemeinsamem
-  Ziel und Ratenlimit, Ziel je Archiv änderbar, Schreibratenlimit global, je
-  Ordner, je Gruppe, je Archiv.
-- **Ausschlussregeln** je Eingangsordner: Endung, Name (Glob), Regex auf Name
-  oder Pfad, Größe, Alter; mit Live-Prüfung und Testfeld in der Oberfläche.
-- **Nachbearbeitung**: nach Erfolg bzw. bei unbekanntem Passwort behalten,
-  in den Papierkorb, löschen oder verschieben; Begleitdateien (`.sfv`, `.nfo`,
-  `.par2` …) mitnehmen; leer gewordene Ordner entfernen.
-- **Aufräumen** (immer mit Probelauf): erledigte Archive, „Passwort
-  unbekannt" wegschieben, doppelte Dateien/Ordner löschen (mindestens eine
-  Kopie bleibt), verwaiste Teilordner (`*.au-partial`). Archive lassen sich in
-  der Übersicht in den Papierkorb legen oder endgültig löschen (Entf bzw.
-  Umschalt+Entf, auch unvollständige; optional mit Begleitdateien und
-  entpackten Dateien).
-- **Datenbank**: Archive, Dateisuche (Name, Hash-Präfix, Größe), Duplikate
-  (Dateien, Ordner, Archive), Einträge löschen, Verdichten.
-- **Pfade**: Unicode (`测试 archiv (1).part01.rar`), Leerzeichen, UNC
-  (`\\nas\downloads\test1 hier\`), gemappte Netzlaufwerke (werden erkannt;
-  Polling, größere Schreibpuffer, Wiederholung bei Netzwerkfehlern, höchstens
-  `max_jobs_per_share` Jobs je Freigabe), lange Pfade (`\\?\` ab 248 Zeichen).
-  Eingegebene Pfade werden bereinigt (Anführungszeichen aus „Als Pfad
-  kopieren“, Leerzeichen, unsichtbare Zeichen) und geprüft.
-- **Protokoll und Benachrichtigungen**: Log-Stufe und Logdatei global, je
-  Eingangsordner und je Archiv; Passwort- und Metadatenanzeige je Ordner
-  schaltbar; Windows-Toasts für Fertig/Fehler/Passwort unbekannt/kein
-  Platz/Rückfrage/Repariert.
-- **Oberfläche** (Deutsch): Übersicht mit Live-Status, Statistik mit
-  Zeitreihe, Passwortliste (Import/Export, Reihenfolge, maskiert), Datenbank,
-  Aufräumen, Protokoll, Einstellungen. Startet mit der Anmeldung versteckt im
-  Tray; Fenster schließen minimiert in den Tray.
+| | |
+|---|---|
+| [![Overview, dark theme](docs/screenshots/en/overview-dark.png)](docs/screenshots/en/overview-dark.png) Overview (dark) | [![Settings of an input folder](docs/screenshots/en/settings-input.png)](docs/screenshots/en/settings-input.png) Input folder settings |
+| [![Database: duplicate files](docs/screenshots/en/database-duplicates.png)](docs/screenshots/en/database-duplicates.png) Database – duplicates | [![Statistics](docs/screenshots/en/statistics.png)](docs/screenshots/en/statistics.png) Statistics |
+| [![Password list](docs/screenshots/en/passwords.png)](docs/screenshots/en/passwords.png) Passwords | [![About autounpacker](docs/screenshots/en/about.png)](docs/screenshots/en/about.png) About autounpacker |
 
-Bildschirmfotos erzeugt `app/e2e/screenshots.mjs` (siehe unten).
+## Features
+
+- **Detection and waiting**: folder watching via file system events, polling
+  on network drives. An archive is only touched once its size and
+  modification time have stayed the same long enough (on Windows the file
+  must also be openable exclusively) – never in the middle of a download.
+- **Multi-part archives**: `x.part01.rar…`, `x.rar/x.r00…`, `x.7z.001…`,
+  `x.zip/x.z01…`, `x.zip.001…`. Missing volumes are shown; by default
+  autounpacker waits indefinitely (optional timeout) or, on request, “extracts
+  what is there”.
+- **Repair**: PAR2 files (`x.par2`, `x.vol00+01.par2`, also with a different
+  base name) and RAR recovery volumes (`.rev`) are detected. Missing volumes
+  that can be reconstructed from them are shown in the overview as
+  “repairable (x/y blocks)”; after a waiting period they are repaired
+  automatically or you are asked. Checksum errors during extraction trigger a
+  repair (PAR2, `.rev`, embedded RAR recovery record – the latter only with
+  WinRAR installed), followed by another extraction attempt. “Verify”/“Repair”
+  can also be started manually; originals are kept as `.bak`.
+- **Passwords**: hints in file/folder names (`{pw=…}`, `[pw …]`, patterns
+  configurable), `password.txt` or `<archive>.pw`, the archive comment, then
+  the password list (in parallel, cheap header checks instead of test
+  extraction). Hits move to the front of the list. Passwords already tried
+  without success are remembered per archive; when new ones are added, only
+  those are tried.
+- **Folder structure**: keep the contents as they are, collapse a single root
+  folder inside the archive, or extract everything flat (all levels).
+- **Hashes without an extra pass**: fingerprint per volume (size + start/end),
+  header signature from the table of contents and BLAKE3 per file, per
+  directory and for the entire contents – computed on the data stream while
+  extracting.
+- **Nested archives**: extract automatically, ignore, or ask (“more archives
+  found – extract?”) as a sub-job.
+- **Control**: several input folders, each with its own queue (one at a time,
+  parallel, or “when system is idle”), pause globally/per folder/group/archive,
+  priorities and ordering, groups with a shared target and rate limit, target
+  changeable per archive, write rate limit globally, per folder, per group,
+  per archive.
+- **Exclusion rules** per input folder: extension, name (glob), regex on name
+  or path, size, age; with live validation and a test field in the UI.
+- **Post-processing**: after success or on unknown password keep, move to the
+  recycle bin, delete or move; take sidecar files (`.sfv`, `.nfo`, `.par2` …)
+  along; remove folders that became empty.
+- **Cleanup** (always with a dry run): finished archives, moving “password
+  unknown” archives away, deleting duplicate files/folders (at least one copy
+  remains), orphaned partial folders (`*.au-partial`). Archives can be moved to
+  the recycle bin or deleted permanently from the overview (Del or Shift+Del,
+  incomplete ones too; optionally with sidecar files and extracted files).
+- **Database**: archives, file search (name, hash prefix, size), duplicates
+  (files, folders, archives), deleting entries, compacting.
+- **Paths**: Unicode (`测试 archiv (1).part01.rar`), spaces, UNC
+  (`\\nas\downloads\test 1\`), mapped network drives (detected; polling,
+  larger write buffers, retries on network errors, at most
+  `max_jobs_per_share` jobs per share), long paths (`\\?\` from 248
+  characters). Entered paths are cleaned up (quotes from “Copy as path”,
+  spaces, invisible characters) and validated.
+- **Log and notifications**: log level and log file globally, per input
+  folder and per archive; display of passwords and metadata switchable per
+  folder; Windows toasts for done/error/password unknown/out of disk
+  space/decision needed/repaired (in the UI language).
+- **User interface** (English and German – follows the system language,
+  switchable under Settings → App): overview with live status, statistics with
+  time series, password list (import/export, ordering, masked), database,
+  cleanup, log, settings. Starts hidden in the tray at sign-in; closing the
+  window minimizes it to the tray.
 
 ## Installation
 
-Fertige Windows-Installer stehen unter
+Ready-made Windows installers are available under
 [Releases](https://github.com/nopnop9090/autounpacker/releases/latest):
-`autounpacker_<version>_x64-setup.exe` (NSIS, installiert ohne
-Administratorrechte für den aktuellen Benutzer, empfohlen) oder
-`autounpacker_<version>_x64_de-DE.msi` (bzw. `_en-US.msi`). Die WebView2-Laufzeit ist in Windows
-10/11 enthalten und wird sonst vom Installer nachgeladen. Konfiguration,
-Datenbank und Passwortliste liegen außerhalb des Programmordners (siehe
-„Speicherorte“) und bleiben bei Updates erhalten.
+`autounpacker_<version>_x64-setup.exe` (NSIS, installs for the current user
+without administrator rights, recommended) or
+`autounpacker_<version>_x64_en-US.msi` (or `_de-DE.msi`). The NSIS installer
+follows the system language (English or German). The WebView2 runtime is
+included in Windows 10/11 and is otherwise downloaded by the installer.
+Configuration, database and password list are stored outside the program
+folder (see “Storage locations”) and are kept across updates.
 
 ## Updates
 
-- Die App sucht beim Start und danach alle 24 Stunden nach einer neuen
-  Version (abschaltbar unter Einstellungen → Updates) und meldet sie einmal
-  per Benachrichtigung.
-- Einstellungen → Updates: „Nach Updates suchen“, Änderungen ansehen,
-  „Jetzt aktualisieren“ (Download mit Fortschritt, Prüfung der Signatur,
-  Installation, Neustart). Laufende Entpackvorgänge werden dabei sauber
-  abgebrochen und nach dem Neustart neu begonnen.
-- **Zur vorherigen Version zurück**: Es werden immer nur die zwei neuesten
-  Releases aufbewahrt. Unter Einstellungen → Updates lässt sich das ältere
-  davon auswählen und (nach Bestätigung) installieren. Die automatische
-  Prüfung bietet danach wieder die neueste Version an – zum Bleiben auf der
-  älteren Version die automatische Prüfung ausschalten.
-- Ohne veröffentlichtes Release (z. B. solange das Repository privat ist)
-  bzw. bei selbst gebauten Versionen ohne Update-Schlüssel zeigt die App
-  „Updates nicht verfügbar“.
+- The app checks for a new version at startup and every 24 hours afterwards
+  (can be turned off under Settings → Updates) and announces it once with a
+  notification.
+- Settings → Updates: “Check for updates”, view changes, “Update now”
+  (download with progress, signature check, installation, restart). Running
+  extractions are cancelled cleanly and restarted after the restart.
+- **Going back to the previous version**: only the two newest releases are
+  kept. Under Settings → Updates you can select the older one and install it
+  (after confirmation). The automatic check then offers the newest version
+  again – to stay on the older version, turn off the automatic check.
+- Without a published release, or for self-built versions without an update
+  key, the app shows “Updates unavailable”.
 
-## Aufbau
+## Structure
 
 ```
 crates/
-  au-core      Domänentypen, Konfiguration (TOML), Pfade/UNC, Regeln, Events
-  au-formats   Archiv-Backends rar (UnRAR-Quellcode, gepatcht) / 7z / zip,
-               Volume-Erkennung, Passwortprüfung, Entpacken mit Hashing
-  au-hashdb    SQLite: Archive, Dateien, Hashes, Passwörter, Verlauf
-  au-repair    PAR2 prüfen/reparieren (par2-rs), RAR-.rev, Recovery-Record
-  au-engine    Überwachung, Stabilität, Scheduler, Pausen, Ratenlimits, Pipeline
-  au-service   Dienst: Engine + lokale HTTP/WebSocket-API (API.md, api.ts)
-  au-cli       Kommandozeile `au`
-app/           Desktop-App: Tauri 2 (app/src-tauri) + Svelte 5 (app/src)
+  au-core      domain types, configuration (TOML), paths/UNC, rules, events
+  au-formats   archive backends rar (UnRAR source, patched) / 7z / zip,
+               volume detection, password checks, extraction with hashing
+  au-hashdb    SQLite: archives, files, hashes, passwords, history
+  au-repair    PAR2 verify/repair (par2-rs), RAR .rev, recovery record
+  au-engine    watching, stability, scheduler, pauses, rate limits, pipeline
+  au-service   service: engine + local HTTP/WebSocket API (API.md, api.ts)
+  au-cli       command line `au`
+app/           desktop app: Tauri 2 (app/src-tauri) + Svelte 5 (app/src)
 ```
 
 Details: [`ARCHITECTURE.md`](ARCHITECTURE.md), API:
-[`crates/au-service/API.md`](crates/au-service/API.md). Die Oberfläche spricht
-ausschließlich über diese API mit dem Dienst; die Desktop-App bettet den
-Dienst im eigenen Prozess ein (oder verbindet sich mit einem bereits
-laufenden). Dasselbe Frontend läuft daher auch im Browser gegen einen
-entfernten `au-service`.
+[`crates/au-service/API.md`](crates/au-service/API.md) (both in German). The
+UI talks to the service exclusively through this API; the desktop app embeds
+the service in its own process (or connects to one that is already running).
+The same frontend therefore also runs in a browser against a remote
+`au-service`.
 
-## Bauen und starten
+## Building and running
 
-Voraussetzungen: Rust (stable, Edition 2024), Node.js 22, ein C/C++-Compiler
-(UnRAR und SQLite werden mitkompiliert). Unter Windows: MSVC Build Tools und
-WebView2 (in Windows 10/11 enthalten). Unter Linux für die Desktop-App
-zusätzlich `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
-libxdo-dev`.
+Requirements: Rust (stable, edition 2024), Node.js 22, a C/C++ compiler
+(UnRAR and SQLite are compiled in). On Windows: MSVC Build Tools and WebView2
+(included in Windows 10/11). On Linux the desktop app additionally needs
+`libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev`.
 
-### Entwicklung
+### Development
 
 ```sh
-cargo test --workspace            # Rust-Tests (alle Crates inkl. App)
+cargo test --workspace            # Rust tests (all crates incl. app)
 cd app
 npm ci
 npm run check && npm run lint && npm test   # svelte-check/tsc, eslint, vitest
-npm run tauri dev                 # Desktop-App mit Hot Reload
+npm run tauri dev                 # desktop app with hot reload
 ```
 
-Nur das Frontend im Browser (ohne Tauri), gegen einen laufenden Dienst:
+Frontend only, in the browser (without Tauri), against a running service:
 
 ```sh
 cargo run -p au-service -- --listen 127.0.0.1:7788 --token demo
@@ -154,67 +160,70 @@ cd app && npm run dev
 # http://localhost:5173/?api=127.0.0.1:7788&token=demo
 ```
 
-Demo-Umgebung mit erzeugten Testarchiven (braucht `7z` im PATH) und
-Screenshots per Playwright:
+Demo environment with generated test archives (needs `7z` in PATH, `par2` for
+the repair demo) and screenshots via Playwright:
 
 ```sh
 cargo build -p au-service
 cd app
-npm run e2e:demo                  # legt <tmp>/au-demo an, startet au-service auf :7788
-npm run dev                       # zweites Terminal
-npx playwright install chromium   # einmalig
-AU_OUT=e2e/screenshots npm run e2e:screenshots
+AU_DEMO_LANG=en npm run e2e:demo  # creates <tmp>/au-demo, starts au-service on :7788
+npm run dev                       # second terminal
+npx playwright install chromium   # once (or AU_CHROME=/path/to/chrome)
+AU_LANG=en AU_OUT=e2e/screenshots AU_WAIT_RUNNING=1 AU_WAIT_MIN_BYTES=20000000 \
+  npm run e2e:screenshots
 ```
 
-### Installer lokal bauen
+The images in `docs/screenshots/{en,de}/` were made this way (one demo per
+language via `AU_DEMO_LANG`/`AU_LANG`) and compressed with `pngquant`.
+
+### Building the installers locally
 
 ```sh
 cd app
 npm ci
-npx tauri build                   # Windows: NSIS-Installer und MSI
+npx tauri build                   # Windows: NSIS installer and MSI
 ```
 
-Die Installer liegen unter `target/release/bundle/nsis/` bzw. `…/msi/`. Die
-CI (`.github/workflows/ci.yml`, Job `app-windows`) baut sie bei jedem Push und
-stellt sie als Artefakt `autounpacker-windows-installer` bereit. Lokale und
-CI-Builds enthalten keine Updater-Signaturen; dafür ist der Release-Workflow
-da (siehe unten).
+The installers end up in `target/release/bundle/nsis/` and `…/msi/`. CI
+(`.github/workflows/ci.yml`, job `app-windows`) builds them on every push and
+provides them as the artifact `autounpacker-windows-installer`. Local and CI
+builds contain no updater signatures; that is what the release workflow is
+for (see below).
 
-Reine Server-/CLI-Builds brauchen weder Node noch webkit:
+Pure server/CLI builds need neither Node nor webkit:
 
 ```sh
 cargo build --release -p au-service -p au-cli
 ```
 
-## Release erstellen (Maintainer)
+## Creating a release (maintainers)
 
-Releases baut `.github/workflows/release.yml` auf einem Windows-Runner:
-NSIS- und MSI-Installer, signierte Updater-Artefakte (`.sig`) und
-`latest.json` (Endpoint des Updaters), Release-Notes aus den Commits seit dem
-letzten Tag. Danach löscht der Job `prune` alle Releases samt Tags außer den
-zwei neuesten. Repository-Besitzer und -Name stehen zentral in
-`app/src-tauri/src/updates.rs` (`GITHUB_OWNER`, `GITHUB_REPO`) und
-`app/src/lib/project.ts`; der Endpoint in `tauri.conf.json` muss dazu passen
-(Tests prüfen das).
+Releases are built by `.github/workflows/release.yml` on a Windows runner:
+NSIS and MSI installers, signed updater artifacts (`.sig`) and `latest.json`
+(the updater endpoint), release notes from the commits since the last tag.
+Afterwards the `prune` job deletes all releases and their tags except the two
+newest. Repository owner and name are defined centrally in
+`app/src-tauri/src/updates.rs` (`GITHUB_OWNER`, `GITHUB_REPO`) and
+`app/src/lib/project.ts`; the endpoint in `tauri.conf.json` must match (tests
+check this).
 
-Einmalige Einrichtung (Updates funktionieren nur bei öffentlichem Repository):
+One-time setup (updates only work with a public repository):
 
-1. Schlüsselpaar erzeugen und sicher aufbewahren (geht der private Schlüssel
-   verloren, können installierte Versionen keine Updates mehr annehmen):
+1. Generate a key pair and keep it safe (if the private key is lost,
+   installed versions can no longer accept updates):
 
    ```sh
    cd app
    npx tauri signer generate -w ~/.tauri/autounpacker.key
    ```
 
-2. Den ausgegebenen **Public Key** in `app/src-tauri/tauri.conf.json` unter
-   `plugins.updater.pubkey` statt `REPLACE_WITH_PUBLIC_KEY` eintragen und
-   committen.
-3. Im Repository unter Settings → Secrets and variables → Actions die Secrets
-   `TAURI_SIGNING_PRIVATE_KEY` (Inhalt der Schlüsseldatei) und
-   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (Passwort aus Schritt 1) anlegen.
+2. Put the printed **public key** into `app/src-tauri/tauri.conf.json` under
+   `plugins.updater.pubkey` and commit it.
+3. In the repository under Settings → Secrets and variables → Actions, create
+   the secrets `TAURI_SIGNING_PRIVATE_KEY` (contents of the key file) and
+   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (password from step 1).
 
-Je Release:
+Per release:
 
 ```sh
 node scripts/set-version.mjs 1.2.0     # Cargo.toml, Cargo.lock, tauri.conf.json, package.json
@@ -223,33 +232,34 @@ git tag v1.2.0
 git push origin main v1.2.0
 ```
 
-Alternativ den Workflow „Release“ manuell mit Tag `v1.2.0` starten (der Tag
-wird angelegt, falls er fehlt). Die Version wird im Workflow ohnehin aus dem
-Tag gesetzt; erlaubt sind nur `vX.Y.Z` (MSI kennt keine Vorabversionen).
-Fehlen Secrets oder der Public Key, bricht der Workflow mit einer Meldung ab.
-`node scripts/set-version.mjs --check` prüft, ob alle Versionsangaben gleich
-sind.
+Alternatively start the “Release” workflow manually with tag `v1.2.0` (the tag
+is created if it does not exist). The workflow sets the version from the tag
+anyway; only `vX.Y.Z` is allowed (MSI does not support pre-release versions).
+If secrets or the public key are missing, the workflow stops with a message.
+`node scripts/set-version.mjs --check` verifies that all version numbers
+match.
 
-## Kommandozeile `au`
+## Command line `au`
 
-Für Tests und Skripte, arbeitet direkt mit Konfiguration und Datenbank
-(ohne laufenden Dienst):
+For tests and scripts; works directly on configuration and database (without
+a running service):
 
 ```sh
-au scan "D:\Downloads"                       # erkannte Sets und Vollständigkeit
-au list "测试 archiv (1).part01.rar"          # Inhaltsverzeichnis
-au extract x.7z.001 --to D:\out --flatten collapse -p geheim
-au watch                                     # Engine laufen lassen, Events ausgeben
+au scan "D:\Downloads"                       # detected sets and completeness
+au list "测试 archiv (1).part01.rar"          # table of contents
+au extract x.7z.001 --to D:\out --flatten collapse -p secret
+au watch                                     # run the engine, print events
 au db stats | archives | search | dupes | passwords | delete-archive
 au config init | show
 ```
 
-Alle Befehle verstehen `--json`, `--config <datei>` und `--db <datei>`;
-`au <befehl> --help` zeigt die Optionen.
+All commands understand `--json`, `--config <file>` and `--db <file>`;
+`au <command> --help` shows the options. Output and messages of `au` are in
+German.
 
-## Server-/Headless-Betrieb
+## Server/headless operation
 
-`au-service` ist der Dienst ohne Oberfläche (Engine + API):
+`au-service` is the service without a user interface (engine + API):
 
 ```sh
 au-service --data-dir /var/lib/autounpacker \
@@ -257,43 +267,57 @@ au-service --data-dir /var/lib/autounpacker \
            --listen 0.0.0.0:7788 --token "$AU_SERVICE_TOKEN"
 ```
 
-- Ohne `--listen` lauscht er nur auf `127.0.0.1` mit zufälligem Port; Port und
-  Token stehen dann in `<datadir>/service.json`. Ohne `--token` wird bei jedem
-  Start ein zufälliges Token erzeugt (Umgebungsvariable `AU_SERVICE_TOKEN`
-  geht auch).
-- Achtung: HTTP ist unverschlüsselt, nur das Token schützt den Zugriff. Für den
-  Zugriff über das Netz einen Reverse-Proxy mit TLS davorsetzen.
-- Ein zweiter Start mit demselben Datenordner erkennt den laufenden Dienst und
-  beendet sich. Die Desktop-App verbindet sich in diesem Fall mit ihm.
-- Bedienung: das Frontend im Browser (`app/dist` statisch ausliefern oder
-  `npm run dev`) mit `?api=<host:port>&token=<token>`, oder direkt per API
+- Without `--listen` it only listens on `127.0.0.1` on a random port; port and
+  token are then written to `<datadir>/service.json`. Without `--token` a
+  random token is generated on every start (the environment variable
+  `AU_SERVICE_TOKEN` works too).
+- Caution: HTTP is unencrypted, only the token protects access. For access
+  over the network, put a reverse proxy with TLS in front of it.
+- A second start with the same data folder detects the running service and
+  exits. In that case the desktop app connects to it.
+- Usage: the frontend in a browser (serve `app/dist` statically or use
+  `npm run dev`) with `?api=<host:port>&token=<token>`, or directly via the API
   (`POST /api/v1/command`, WebSocket `/api/v1/events`).
-- Beenden: `SIGINT`/`SIGTERM` oder `POST /api/v1/shutdown`.
+- Stopping: `SIGINT`/`SIGTERM` or `POST /api/v1/shutdown`.
 
-## Speicherorte
+## Storage locations
 
-| Was | Windows | Linux |
+| What | Windows | Linux |
 |---|---|---|
-| Konfiguration | `%APPDATA%\autounpacker\config.toml` | `$XDG_CONFIG_HOME/autounpacker/config.toml` (sonst `~/.config/…`) |
-| Datenordner | `%LOCALAPPDATA%\autounpacker\` | `$XDG_DATA_HOME/autounpacker/` (sonst `~/.local/share/…`) |
-| Datenbank | `<datenordner>\autounpacker.db` (`global.db_path`) | ebenso |
-| Engine-Zustand | `engine-state.json` neben der Datenbank | ebenso |
-| Dienst-Info (Port, Token) | `<datenordner>\service.json` | ebenso (Modus 0600) |
-| Dienst-Log | `<datenordner>\logs\au-service.log.<datum>` (täglich) | ebenso |
-| Logdateien je Ordner/Archiv | `global.file_log.path`, sonst `logs` neben der Datenbank | ebenso |
-| App-Einstellungen | `<datenordner>\app-settings.json` | ebenso |
+| Configuration | `%APPDATA%\autounpacker\config.toml` | `$XDG_CONFIG_HOME/autounpacker/config.toml` (otherwise `~/.config/…`) |
+| Data folder | `%LOCALAPPDATA%\autounpacker\` | `$XDG_DATA_HOME/autounpacker/` (otherwise `~/.local/share/…`) |
+| Database | `<data folder>\autounpacker.db` (`global.db_path`) | same |
+| Engine state | `engine-state.json` next to the database | same |
+| Service info (port, token) | `<data folder>\service.json` | same (mode 0600) |
+| Service log | `<data folder>\logs\au-service.log.<date>` (daily) | same |
+| Log files per folder/archive | `global.file_log.path`, otherwise `logs` next to the database | same |
+| App settings (incl. language) | `<data folder>\app-settings.json` | same |
 
-Datenordner und Konfiguration lassen sich mit `--data-dir`/`--config` (Dienst
-und App) bzw. `AU_DATA_DIR`/`AU_CONFIG` (App) umlenken. Die Konfiguration wird
-beim ersten Start mit Standardwerten angelegt und ist auch in der Oberfläche
-unter „Einstellungen" bearbeitbar.
+Data folder and configuration can be redirected with `--data-dir`/`--config`
+(service and app) or `AU_DATA_DIR`/`AU_CONFIG` (app). The configuration is
+created with default values on first start and can also be edited in the UI
+under “Settings”.
 
-## Lizenz und Drittanbieter
+## Contributing / Translations
 
-autounpacker steht unter der [MIT-Lizenz](LICENSE). Gebündelte
-Fremdkomponenten und ihre Lizenzen stehen in
-[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) (auch in der App unter
-Einstellungen → „Über autounpacker“). Insbesondere gilt für den enthaltenen
-UnRAR-Quellcode: Er darf nur zum Entpacken verwendet werden, nicht zur
-Entwicklung eines RAR-kompatiblen Packers oder zum Nachbau des
-RAR-Kompressionsverfahrens.
+Bug reports, ideas and pull requests are welcome. Before opening a pull
+request, please run the checks listed in [`CLAUDE.md`](CLAUDE.md)
+(`cargo fmt`, `cargo clippy`, `cargo test`, and in the `app` folder
+`npm run check`, `npm run lint`, `npm test`). Commit messages and developer
+documentation are currently written in German; English is fine for issues and
+pull requests.
+
+Adding a UI language takes exactly one file under
+`app/src/lib/i18n/locales/`; see [`docs/translations.md`](docs/translations.md)
+for the step-by-step guide. Known limitation: messages produced by the engine
+(log entries, failure reasons, some questions), the `au` command line and the
+developer documentation are in German.
+
+## License and third-party components
+
+autounpacker is licensed under the [MIT License](LICENSE). Bundled third-party
+components and their licenses are listed in
+[`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) (also available in the app
+under Settings → “About autounpacker”). In particular, the included UnRAR
+source code may only be used for extraction, not to develop a RAR-compatible
+archiver or to re-create the RAR compression algorithm.
