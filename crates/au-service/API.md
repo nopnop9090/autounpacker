@@ -549,7 +549,10 @@ Der Server sendet alle 15 s ein WebSocket-Ping (Browser antworten automatisch mi
 `EngineEvent`-Varianten (`type`). `notification` (`kind`: `done`, `failed`, `password_unknown`,
 `no_space`, `confirmation_needed`, `repaired`; `level`: `info`, `success`, `warning`, `error`; `set`/`input_dir`
 nur wenn zutreffend) wird nur für die per `notify_on` gewünschten Arten erzeugt; die GUI zeigt sie z. B. als
-Windows-Toast. `archive_metadata` kommt nur bei `show_metadata`; `password` ist nur mit
+Windows-Toast. `title`/`body` sind fertige deutsche Texte; `params` enthält die Bausteine für eigene,
+übersetzte Texte je `kind` (immer `name`; `done`: `target`; `failed`: `reason`; `no_space`: `needed`, `free`;
+`confirmation_needed`: `question`; `repaired`: `message` – diese Detailtexte kommen aus der Engine und sind
+deutsch). `archive_metadata` kommt nur bei `show_metadata`; `password` ist nur mit
 `show_password_in_log` gefüllt, `comment` sonst um gefundene Passwörter bereinigt:
 
 <!-- type: EngineEvent -->
@@ -590,7 +593,7 @@ Windows-Toast. `archive_metadata` kommt nur bei `show_metadata`; `password` ist 
 ```
 <!-- type: EngineEvent -->
 ```json
-{ "type": "notification", "kind": "done", "level": "success", "title": "Fertig", "body": "x" }
+{ "type": "notification", "kind": "done", "level": "success", "title": "Entpackt", "body": "x → D:\\unpacked\\x", "params": { "name": "x", "target": "D:\\unpacked\\x" } }
 ```
 <!-- type: EngineEvent -->
 ```json

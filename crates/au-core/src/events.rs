@@ -210,10 +210,16 @@ pub enum EngineEvent {
         kind: NotificationKind,
         /// Dringlichkeit.
         level: NotificationLevel,
-        /// Titel.
+        /// Titel (deutsch, fertig formuliert; für Clients ohne eigene Texte).
         title: String,
-        /// Text.
+        /// Text (deutsch, fertig formuliert).
         body: String,
+        /// Bausteine für eigene, übersetzte Texte je `kind`: immer `name`
+        /// (Archiv); `done`: `target`; `failed`: `reason`; `no_space`: `needed`,
+        /// `free`; `confirmation_needed`: `question`; `repaired`: `message`.
+        /// `reason`, `question` und `message` stammen aus der Engine (deutsch).
+        #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+        params: std::collections::BTreeMap<String, String>,
         /// Betroffenes Set.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         set: Option<VolumeSetId>,
@@ -310,6 +316,7 @@ mod tests {
             level: NotificationLevel::Warning,
             title: "Passwort unbekannt".into(),
             body: "测试 archiv (1)".into(),
+            params: [("name".to_string(), "测试 archiv (1)".to_string())].into(),
             set: Some(VolumeSetId::new()),
             input_dir: None,
         };
@@ -318,7 +325,14 @@ mod tests {
         assert_eq!(v["kind"], "password_unknown");
         assert_eq!(v["level"], "warning");
         assert!(v.get("input_dir").is_none());
+        assert_eq!(v["params"]["name"], "测试 archiv (1)");
         assert_eq!(serde_json::from_value::<EngineEvent>(v).unwrap(), ev);
+        // Ältere Ereignisse ohne `params` bleiben lesbar.
+        let old: EngineEvent = serde_json::from_str(
+            r#"{"type":"notification","kind":"done","level":"success","title":"Fertig","body":"x"}"#,
+        )
+        .unwrap();
+        assert!(matches!(old, EngineEvent::Notification { params, .. } if params.is_empty()));
     }
 
     #[test]

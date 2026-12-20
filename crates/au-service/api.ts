@@ -495,7 +495,21 @@ export type EngineEvent =
   | { type: "job_finished"; job: JobId; set: VolumeSetId; outcome: JobOutcome }
   | { type: "password_found"; set: VolumeSetId; index: number }
   | { type: "duplicate_detected"; set: VolumeSetId; kind: "archive" | "content"; existing: string }
-  | { type: "notification"; kind: NotificationKind; level: NotificationLevel; title: string; body: string; set?: VolumeSetId; input_dir?: InputDirId }
+  | {
+      type: "notification";
+      kind: NotificationKind;
+      level: NotificationLevel;
+      /** Fertiger Text (deutsch) für Clients ohne eigene Übersetzung. */
+      title: string;
+      body: string;
+      /**
+       * Bausteine für übersetzte Texte: immer `name`; `done`: `target`; `failed`: `reason`;
+       * `no_space`: `needed`, `free`; `confirmation_needed`: `question`; `repaired`: `message`.
+       */
+      params?: Record<string, string>;
+      set?: VolumeSetId;
+      input_dir?: InputDirId;
+    }
   | { type: "archive_metadata"; set: VolumeSetId; metadata: ArchiveMetadata }
   | { type: "repair_progress"; job: JobId; set: VolumeSetId; source: RepairSource; phase: string; done: number; total: number | null }
   | {

@@ -2482,6 +2482,7 @@ impl Actor {
                 NotificationLevel::Success,
                 "Repariert",
                 format!("{name}: {message}"),
+                &[("name", name.clone()), ("message", message.clone())],
             );
         }
         if !rj.user_cancelled {
@@ -2679,6 +2680,11 @@ impl Actor {
                     crate::pipeline::human_bytes(needed),
                     crate::pipeline::human_bytes(free)
                 );
+                let params = [
+                    ("name", name.clone()),
+                    ("needed", crate::pipeline::human_bytes(needed)),
+                    ("free", crate::pipeline::human_bytes(free)),
+                ];
                 if let Some(inp) = self.input(input) {
                     inp.log.warn(msg.clone());
                 }
@@ -2689,6 +2695,7 @@ impl Actor {
                         NotificationLevel::Warning,
                         "Speicher voll",
                         msg,
+                        &params,
                     );
                 }
                 Some(VolumeSetState::Ready)
@@ -2736,6 +2743,7 @@ impl Actor {
         level: NotificationLevel,
         title: &str,
         body: String,
+        params: &[(&str, String)],
     ) {
         let Some(e) = self.sets.get(&id) else { return };
         let Some(settings) = self.settings_for(e) else {
@@ -2749,6 +2757,10 @@ impl Actor {
             level,
             title: title.to_string(),
             body,
+            params: params
+                .iter()
+                .map(|(k, v)| ((*k).to_string(), v.clone()))
+                .collect(),
             set: Some(id),
             input_dir: Some(e.input),
         });
@@ -2773,6 +2785,7 @@ impl Actor {
                     L::Success,
                     "Entpackt",
                     format!("{name} → {target}"),
+                    &[("name", name.clone()), ("target", target.clone())],
                 );
             }
             VolumeSetState::Failed { reason } => {
@@ -2782,6 +2795,7 @@ impl Actor {
                     L::Error,
                     "Fehlgeschlagen",
                     format!("{name}: {reason}"),
+                    &[("name", name.clone()), ("reason", reason.clone())],
                 );
             }
             VolumeSetState::PasswordUnknown | VolumeSetState::Quarantined
@@ -2792,7 +2806,8 @@ impl Actor {
                     K::PasswordUnknown,
                     L::Warning,
                     "Passwort unbekannt",
-                    name,
+                    name.clone(),
+                    &[("name", name.clone())],
                 );
             }
             VolumeSetState::AwaitingConfirmation { question } => {
@@ -2802,6 +2817,7 @@ impl Actor {
                     L::Info,
                     "Entscheidung nötig",
                     format!("{name}: {question}"),
+                    &[("name", name.clone()), ("question", question.clone())],
                 );
             }
             _ => {}

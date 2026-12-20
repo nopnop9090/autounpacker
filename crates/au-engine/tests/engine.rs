@@ -1035,8 +1035,15 @@ async fn notifications_per_input_settings() {
     tokio::time::sleep(Duration::from_millis(100)).await;
     let mut kinds = Vec::new();
     while let Ok(ev) = rx.try_recv() {
-        if let EngineEvent::Notification { kind, set, .. } = ev {
+        if let EngineEvent::Notification {
+            kind, set, params, ..
+        } = ev
+        {
             assert!(set.is_some());
+            assert!(params.contains_key("name"), "{params:?}");
+            if kind == NotificationKind::ConfirmationNeeded {
+                assert!(params.contains_key("question"), "{params:?}");
+            }
             kinds.push(kind);
         }
     }
