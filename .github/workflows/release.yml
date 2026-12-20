@@ -1,0 +1,169 @@
+name: Release
+
+# Baut die Windows-Installer (NSIS + MSI) mit signierten Updater-Artefakten,
+# veröffentlicht sie als GitHub-Release samt latest.json (Updater-Endpoint)
+# und behält danach nur die neuesten Releases.
+#
+# Einmalige Einrichtung (README, „Release erstellen (Maintainer)“):
+#   - `npx tauri signer generate` → Public Key in app/src-tauri/tauri.conf.json
+#     (plugins.updater.pubkey) eintragen,
+#   - Secrets TAURI_SIGNING_PRIVATE_KEY und TAURI_SIGNING_PRIVATE_KEY_PASSWORD
+#     im Repository setzen.
+# Auslösen: Tag `vX.Y.Z` pushen oder diesen Workflow manuell mit Tag starten.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release-Tag (vX.Y.Z). Existiert er nicht, wird er auf dem gewählten Branch angelegt."
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  # Anzahl der Releases (samt Tags), die erhalten bleiben. Die App bietet
+  # die älteren davon als „Zur vorherigen Version zurück“ an.
+  KEEP_RELEASES: 2
+
+jobs:
+  build:
+    name: Windows-Build und Release
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Tags und Historie für die Release-Notes
+
+      - name: Tag und Version bestimmen
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          tag="${INPUT_TAG:-$GITHUB_REF_NAME}"
+          if [[ ! "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error title=Ungültiger Tag::'$tag' – erwartet wird vX.Y.Z (MSI erlaubt nur numerische Versionen)."
+            exit 1
+          fi
+          # Manuell mit vorhandenem Tag gestartet: genau diesen Stand bauen.
+          if [ -n "$INPUT_TAG" ] && git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+            git checkout -q "refs/tags/$tag"
+          fi
+          {
+            echo "tag=$tag"
+            echo "version=${tag#v}"
+            echo "sha=$(git rev-parse HEAD)"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Signierschlüssel und Public Key prüfen
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for name in TAURI_SIGNING_PRIVATE_KEY TAURI_SIGNING_PRIVATE_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error title=Secret fehlt::$name ist im Repository nicht gesetzt (Settings → Secrets and variables → Actions). Ohne Signierschlüssel gibt es keine Updater-Artefakte – siehe README, Abschnitt 'Release erstellen (Maintainer)'."
+              missing=1
+            fi
+          done
+          if grep -q 'REPLACE_WITH_PUBLIC_KEY' app/src-tauri/tauri.conf.json; then
+            echo "::error file=app/src-tauri/tauri.conf.json,title=Public Key fehlt::plugins.updater.pubkey ist noch der Platzhalter. Den Public Key aus 'npx tauri signer generate' eintragen und committen."
+            missing=1
+          fi
+          exit $missing
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: app-release
+
+      - name: Version aus dem Tag setzen
+        run: node scripts/set-version.mjs "${{ steps.meta.outputs.version }}"
+
+      - name: Release-Notes aus den Commits seit dem letzten Tag
+        id: notes
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+        run: |
+          # Vorheriger Tag: höchste Version vX.Y.Z, die Vorfahr des Builds ist.
+          prev=""
+          for t in $(git tag --list 'v*' --sort=-v:refname); do
+            [ "$t" = "$TAG" ] && continue
+            if git merge-base --is-ancestor "$t" HEAD; then prev="$t"; break; fi
+          done
+          range="HEAD"; [ -n "$prev" ] && range="$prev..HEAD"
+          notes="$RUNNER_TEMP/release-notes.md"
+          {
+            if [ -n "$prev" ]; then echo "Änderungen seit $prev:"; else echo "Änderungen:"; fi
+            echo
+            git log --no-merges --max-count=200 --format='- %s (%h)' "$range"
+            if [ -n "$prev" ]; then
+              echo
+              echo "Vollständiger Vergleich: https://github.com/$GITHUB_REPOSITORY/compare/$prev...$TAG"
+            fi
+          } > "$notes"
+          cat "$notes"
+          delim="NOTES_$(date +%s%N)_$RANDOM"
+          { echo "body<<$delim"; cat "$notes"; echo "$delim"; } >> "$GITHUB_OUTPUT"
+
+      - name: Frontend-Abhängigkeiten
+        working-directory: app
+        run: npm ci
+
+      - name: Bauen, signieren und Release veröffentlichen
+        uses: tauri-apps/tauri-action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: app
+          tagName: ${{ steps.meta.outputs.tag }}
+          releaseName: autounpacker ${{ steps.meta.outputs.version }}
+          releaseBody: ${{ steps.notes.outputs.body }}
+          releaseCommitish: ${{ steps.meta.outputs.sha }}
+          releaseDraft: false
+          prerelease: false
+          # Updater-Artefakte (.sig) nur hier: tauri.release.conf.json setzt
+          # bundle.createUpdaterArtifacts, die CI baut ohne Schlüssel.
+          args: --bundles nsis,msi --config src-tauri/tauri.release.conf.json
+          uploadUpdaterJson: true
+          updaterJsonPreferNsis: true
+          retryAttempts: 1
+
+  prune:
+    name: Ältere Releases entfernen
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Nur die neuesten Releases behalten (inkl. Tags)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Veröffentlichte Releases (keine Entwürfe), neueste zuerst.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.draft == false) | [.published_at, .tag_name] | @tsv' \
+            | sort -r > releases.tsv
+          echo "Releases:"; cat releases.tsv
+          tail -n +"$((KEEP_RELEASES + 1))" releases.tsv | cut -f2 | while read -r tag; do
+            [ -n "$tag" ] || continue
+            echo "Lösche Release und Tag $tag"
+            gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+          done

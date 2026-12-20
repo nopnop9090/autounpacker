@@ -1,0 +1,42 @@
+[package]
+name = "au-service"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Dienst-Prozess: hostet die Engine und bietet eine lokale HTTP/WebSocket-API"
+
+[lib]
+name = "au_service"
+path = "src/lib.rs"
+
+[[bin]]
+name = "au-service"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = { workspace = true }
+au-core = { workspace = true }
+au-engine = { workspace = true }
+au-formats = { workspace = true }
+au-hashdb = { workspace = true }
+axum = { workspace = true }
+base64 = { workspace = true }
+chrono = { workspace = true }
+clap = { workspace = true, features = ["env"] }
+futures-util = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["net", "signal", "fs"] }
+tower-http = { workspace = true }
+tracing = { workspace = true }
+tracing-appender = { workspace = true }
+tracing-subscriber = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+reqwest = { workspace = true }
+tempfile = { workspace = true }
+tokio-tungstenite = { workspace = true }
+zip = { workspace = true }

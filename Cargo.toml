@@ -1,0 +1,56 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "app/src-tauri"]
+# Gepatchte Fremd-Crates (u. a. UnRAR-Quellcode) sind keine Workspace-Mitglieder.
+exclude = ["crates/au-formats/third_party"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[workspace.dependencies]
+au-core = { path = "crates/au-core" }
+au-formats = { path = "crates/au-formats" }
+au-hashdb = { path = "crates/au-hashdb" }
+au-engine = { path = "crates/au-engine" }
+au-repair = { path = "crates/au-repair" }
+anyhow = "1"
+thiserror = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "0.9"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+blake3 = "1.8"
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
+crc32fast = "1"
+regex = "1"
+globset = "0.4"
+chrono = { version = "0.4", features = ["serde"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+tempfile = "3"
+libc = "0.2"
+windows-sys = "0.101"
+rusqlite = { version = "0.44", features = ["bundled"] }
+# Archiv-Backends (au-formats)
+unrar-ng-sys = { path = "crates/au-formats/third_party/unrar-ng-sys", version = "0.7.7" }
+sevenz-rust2 = { version = "0.28", features = ["deflate", "zstd", "brotli", "lz4"] }
+zip = "9.10"
+# Reparatur (au-repair): PAR2 verify/repair, reines Rust (Apache-2.0)
+par2-rs = { version = "0.15.4", default-features = false, features = ["crypto-native"] }
+md-5 = "0.11"
+# Engine, CLI
+tokio = { version = "1.54", features = ["rt-multi-thread", "sync", "time", "macros"] }
+notify = "9.0"
+clap = { version = "4.6", features = ["derive"] }
+trash = "5.4"
+# Dienst (au-service)
+axum = { version = "0.8", features = ["ws"] }
+tower-http = { version = "0.6", features = ["cors"] }
+base64 = "0.22"
+tracing-appender = "0.2"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+reqwest = { version = "0.12", default-features = false, features = ["json"] }
+tokio-tungstenite = "0.27"

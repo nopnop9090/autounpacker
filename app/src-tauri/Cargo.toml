@@ -1,0 +1,37 @@
+[package]
+name = "autounpacker-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "autounpacker – Desktop-Oberfläche (Tauri 2, Tray, Autostart)"
+default-run = "autounpacker"
+
+[[bin]]
+name = "autounpacker"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = "2.8.1"
+
+[dependencies]
+anyhow = { workspace = true }
+au-core = { workspace = true }
+au-service = { path = "../../crates/au-service" }
+futures-util = { workspace = true }
+reqwest = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+time = { version = "0.3", features = ["formatting"] }
+tokio = { workspace = true }
+tokio-tungstenite = { workspace = true }
+tracing = { workspace = true }
+tracing-appender = { workspace = true }
+tauri = { version = "2.13.1", features = ["tray-icon", "image-png"] }
+tauri-plugin-autostart = "2.7.0"
+tauri-plugin-dialog = "2.9.0"
+tauri-plugin-notification = "2.8.1"
+tauri-plugin-opener = "2.7.3"
+tauri-plugin-process = "2.4.0"
+tauri-plugin-single-instance = "2.5.5"
+tauri-plugin-updater = "2.14.1"
